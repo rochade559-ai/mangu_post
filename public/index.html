@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANGU POST - Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        h1 span {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #764ba2;
+        }
+        button {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        th {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        .edit-btn {
+            background: #ffa502;
+            padding: 6px 12px;
+            font-size: 14px;
+            margin-right: 5px;
+        }
+        .edit-btn:hover {
+            background: #ffb142;
+        }
+        .delete-btn {
+            background: #ff4757;
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .delete-btn:hover {
+            background: #ff6b81;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        .error {
+            background: #ff4757;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            display: none;
+        }
+        .success {
+            background: #00d09c;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 <span>MANGU POST</span> - USUÁRIOS</h1>
+        
+        <div class="error" id="errorMessage"></div>
+        <div class="success" id="successMessage"></div>
+        
+        <div class="form-group">
+            <input type="text" id="nome" placeholder="Digite o nome">
+            <input type="email" id="email" placeholder="Digite o email">
+            <button onclick="criarUsuario()">ADICIONAR</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>NOME</th>
+                    <th>EMAIL</th>
+                    <th>AÇÕES</th>
+                </tr>
+            </thead>
+            <tbody id="listaUsuarios">
+                <tr>
+                    <td colspan="3" class="loading">Carregando usuários...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+
+        // Carregar usuários ao abrir a página
+        window.onload = carregarUsuarios;
+
+        async function carregarUsuarios() {
+            try {
+                const response = await fetch(`${API_URL}/usuarios`);
+                const usuarios = await response.json();
+                
+                const tbody = document.getElementById('listaUsuarios');
+                tbody.innerHTML = '';
+                
+                if (usuarios.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">Nenhum usuário cadastrado</td></tr>';
+                    return;
+                }
+                
+                usuarios.forEach(usuario => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${usuario.nome}</td>
+                        <td>${usuario.email}</td>
+                        <td>
+                            <button class="edit-btn" onclick="editarUsuario('${usuario._id}')">EDITAR</button>
+                            <button class="delete-btn" onclick="deletarUsuario('${usuario._id}')">DELETAR</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                mostrarErro('Erro ao carregar usuários: ' + error.message);
+            }
+        }
+
+        async function criarUsuario() {
+            const nome = document.getElementById('nome').value;
+            const email = document.getElementById('email').value;
+            
+            if (!nome || !email) {
+                mostrarErro('Preencha nome e email!');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/usuarios`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ nome, email })
+                });
+                
+                if (!response.ok) {
+                    const erro = await response.json();
+                    throw new Error(erro.erro || 'Erro ao criar usuário');
+                }
+                
+                document.getElementById('nome').value = '';
+                document.getElementById('email').value = '';
+                carregarUsuarios();
+                mostrarSucesso('Usuário criado com sucesso!');
+            } catch (error) {
+                mostrarErro('Erro: ' + error.message);
+            }
+        }
+
+        async function editarUsuario(id) {
+            const novoNome = prompt("Digite o novo nome:");
+            if (!novoNome) return;
+            
+            const novoEmail = prompt("Digite o novo email:");
+            if (!novoEmail) return;
+            
+            // Validação simples de email
+            if (!novoEmail.includes('@') || !novoEmail.includes('.')) {
+                mostrarErro('Email inválido! Deve conter @ e .');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/usuarios/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ nome: novoNome, email: novoEmail })
+                });
+                
+                if (!response.ok) {
+                    const erro = await response.json();
+                    throw new Error(erro.erro || 'Erro ao editar usuário');
+                }
+                
+                carregarUsuarios();
+                mostrarSucesso('Usuário atualizado com sucesso!');
+            } catch (error) {
+                mostrarErro('Erro: ' + error.message);
+            }
+        }
+
+        async function deletarUsuario(id) {
+            if (!confirm('Tem certeza que deseja deletar este usuário?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/usuarios/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    const erro = await response.json();
+                    throw new Error(erro.erro || 'Erro ao deletar usuário');
+                }
+                
+                carregarUsuarios();
+                mostrarSucesso('Usuário removido com sucesso!');
+            } catch (error) {
+                mostrarErro('Erro: ' + error.message);
+            }
+        }
+
+        function mostrarErro(mensagem) {
+            const errorDiv = document.getElementById('errorMessage');
+            const successDiv = document.getElementById('successMessage');
+            successDiv.style.display = 'none';
+            errorDiv.textContent = mensagem;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        function mostrarSucesso(mensagem) {
+            const successDiv = document.getElementById('successMessage');
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.style.display = 'none';
+            successDiv.textContent = mensagem;
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
